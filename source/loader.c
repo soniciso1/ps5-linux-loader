@@ -122,7 +122,7 @@ int fetch_linux(struct linux_info *info) {
   char bzimage_path[256];
   char initrd_path[256];
 
-  size_t bzimage_size = find_and_get_size_of_file("bzImage", bzimage_path);
+  ssize_t bzimage_size = find_and_get_size_of_file("bzImage", bzimage_path);
   if (bzimage_size < 0) {
     notify("File bzImage not found at default paths - Aborting\n");
     return -1;
@@ -143,14 +143,21 @@ int fetch_linux(struct linux_info *info) {
     return -1;
   }
 
-  size_t initrd_size = find_and_get_size_of_file("initrd.img", initrd_path);
-  if (bzimage_size < 0) {
-    notify("File bzImage not found at default paths - Aborting\n");
+  ssize_t initrd_size = find_and_get_size_of_file("initrd.img", initrd_path);
+  if (initrd_size < 0) {
+    notify("File initrd.img not found at default paths - Aborting\n");
     return -1;
   }
 
+  /*
+   * Reserve INITRD_FIRMWARE_RESERVE past the end of the initrd: the dumped
+   * firmware is appended as a cpio archive so Linux has it on the first start,
+   * wherever the boot files live.
+   */
+  size_t initrd_map = ALIGN_UP((size_t)initrd_size + INITRD_FIRMWARE_RESERVE,
+                               PAGE_SIZE);
   void *initrd =
-      mmap(NULL, ALIGN_UP(initrd_size, PAGE_SIZE), PROT_READ | PROT_WRITE,
+      mmap(NULL, initrd_map, PROT_READ | PROT_WRITE,
            MAP_SHARED | MAP_ANONYMOUS, -1, 0);
   if (initrd == MAP_FAILED) {
     notify("[-] Error could not allocate initrd.\n");
@@ -169,8 +176,17 @@ int fetch_linux(struct linux_info *info) {
         "Something went wrong while dumping device firmwares - Continuing\n");
   }
 
+  /*
+   * Export the PS5 OS's classic Bluetooth pairings so BlueZ can import them
+   * and a controller paired in GameOS works in Linux without re-pairing.
+   * Written next to the initrd we loaded; the image's ps5-bt-sync.service
+   * consumes and deletes it.
+   */
   if (dump_bluetooth_pairings(initrd_path) < 0)
     notify("Could not export Bluetooth pairings - Continuing\n");
+
+  initrd_size = (ssize_t)append_dumps_to_initrd(
+      initrd_path, initrd, (size_t)initrd_size, initrd_map);
 
   size_t vram_size;
   char buf_vram[16] = {};
@@ -208,7 +224,7 @@ int fetch_linux(struct linux_info *info) {
   info->kit_type = (int)get_kit_type();
   strcpy(info->cmdline, cmdline);
 
-  if (PS5_FW_IS_11XX(fw) && !(fw >= 0x1000 && fw < 0x1100)) {
+  if (PS5_FW_IS_11XX(fw)) {
     // 11.60 stages the aliases with a checked, journaled transaction instead
     // of the install_page_syscore loop below.
     int staged = stage_linux_aliases_1160(
@@ -221,9 +237,33 @@ int fetch_linux(struct linux_info *info) {
       else
         notify("11.60 Linux alias staging failed. Nothing is armed, so the "
                "loader can be run again.\n");
-      munmap(initrd, ALIGN_UP(initrd_size, PAGE_SIZE));
+      munmap(initrd, initrd_map);
       munmap(bzimage, ALIGN_UP(bzimage_size, PAGE_SIZE));
       return -1;
+    }
+    if (fw >= 0x0800 && fw < 0x1100) {
+      /* kernel_cave VAs are below the 10.x DMAP base and only in SYSCORE
+       * page tables.  The kernel shellcode runs under the kernel CR3 and
+       * cannot reach them.  Pre-copy bzImage and initrd to their cave PAs
+       * so the shellcode can access the data via DMAP.  The shellcode's own
+       * copies become self-copies (src == dst) and are harmless. */
+      uint64_t initrd_dest_pa =
+          cave_bzImage + ALIGN_UP((uint64_t)bzimage_size, PAGE_SIZE);
+      kwrite_large(dmap + cave_bzImage, bzimage, (uint64_t)bzimage_size);
+      kwrite_large(dmap + initrd_dest_pa, initrd, (uint64_t)initrd_size);
+
+      /* Alloc one PAGE (16 KB, 16K-aligned) for the linux_info copy plus
+       * the mp3_req/rsp buffers at offsets +0x1000 and +0x2420. */
+      uint64_t info_pa = alloc_page();
+      if (!info_pa)
+        return -1;
+      struct linux_info info_1060 = *info;
+      info_1060.bzimage = dmap + cave_bzImage;
+      info_1060.initrd  = dmap + initrd_dest_pa;
+      kwrite(pa_to_dmap(info_pa), &info_1060, sizeof(struct linux_info));
+
+      /* Redirect linux_info_va to the new kernel-accessible page. */
+      info->linux_info = pa_to_dmap(info_pa);
     }
     return 0;
   }
@@ -242,17 +282,5 @@ int fetch_linux(struct linux_info *info) {
                          0);
   }
 
-  /* 10.x stages exactly like 13.x; it only needs the #SX stack page that the
-   * 11.60 transaction used to take. */
-  if (fw >= 0x1000 && fw < 0x1100) {
-    uint64_t copy_lo = cave_bzImage;
-    uint64_t copy_hi = cave_bzImage +
-                       ALIGN_UP((uint64_t)bzimage_size, PAGE_SIZE) +
-                       ALIGN_UP((uint64_t)initrd_size, PAGE_SIZE);
-    if (take_sx_stack_page_10xx(copy_lo, copy_hi)) {
-      notify("%04x could not take the #SX stack page\n", fw);
-      return -1;
-    }
-  }
   return 0;
 }

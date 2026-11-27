@@ -151,6 +151,9 @@ int pin_to_first_available_core(void);
 void unpin(void);
 void notify(const char *fmt, ...);
 void notify_internal(uint8_t *msg);
+void uart_putc(uint8_t c);
+void uart_puts(const char *s);
+void uart_init_solo(void);
 void enter_rest_mode(void);
 
 #if DEBUG

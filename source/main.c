@@ -7,6 +7,7 @@
 #include "loader.h"
 #include "prepare_resume.h"
 #include "utils.h"
+#include <fcntl.h>
 #include <unistd.h>
 
 // 11.60 keeps page tables from this process linked into PID 1 once the Linux
@@ -59,11 +60,42 @@ int main(void) {
     goto err;
   }
 
+  if (linux_i.kit_type == 3 || linux_i.kit_type == 4) {
+    int pfd = open("/mnt/usb0/pro_progress.txt",
+                   O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (pfd >= 0) {
+      write(pfd, "9-main-hv-returned\n", 19);
+      fsync(pfd);
+      close(pfd);
+    }
+  }
+
   notify("Finished preparation. Going to rest mode in 5 seconds.\nPlease wait "
          "for the orange light to stop "
          "blinking and then wakeup to Linux :)\n");
 
+  if (linux_i.kit_type == 3 || linux_i.kit_type == 4) {
+    int pfd = open("/mnt/usb0/pro_progress.txt",
+                   O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (pfd >= 0) {
+      write(pfd, "10-pre-sleep\n", 13);
+      fsync(pfd);
+      close(pfd);
+    }
+  }
+
   sleep(5);
+
+  if (linux_i.kit_type == 3 || linux_i.kit_type == 4) {
+    int pfd = open("/mnt/usb0/pro_progress.txt",
+                   O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (pfd >= 0) {
+      write(pfd, "11-pre-rest-mode\n", 17);
+      fsync(pfd);
+      close(pfd);
+    }
+  }
+
   enter_rest_mode();
 
   while (1) {

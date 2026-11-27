@@ -48,6 +48,7 @@ uint64_t PHYS_TO_DMAP(uint64_t pa);
 void memcpy(void *dest, void *src, uint64_t len);
 uint32_t putc_uart(uint64_t dmap, uint8_t tx_byte);
 int puts_uart(uint64_t dmap, const uint8_t *msg);
+void wake_uart_early_init(uint64_t dmap);
 void activate_uart(volatile shellcode_kernel_args *args_ptr);
 void halt(void);
 void init_global_pointers(volatile shellcode_kernel_args *args_ptr);

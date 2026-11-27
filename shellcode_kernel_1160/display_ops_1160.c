@@ -157,8 +157,20 @@ dispatch_ps5_display_op_1160(uint32_t index) {
   case 0x1020: op = &ps5_display_ops_1020[index]; break;
   case 0x1040: op = &ps5_display_ops_1040[index]; break;
   case 0x1060: op = &ps5_display_ops_1060[index]; break;
+#if defined(DISPLAY_89)
+  case 0x0800: op = &ps5_display_ops_0800[index]; break;
+  case 0x0820: op = &ps5_display_ops_0820[index]; break;
+  case 0x0840: op = &ps5_display_ops_0840[index]; break;
+  case 0x0860: op = &ps5_display_ops_0860[index]; break;
+  case 0x0900: op = &ps5_display_ops_0900[index]; break;
+  case 0x0920: op = &ps5_display_ops_0920[index]; break;
+  case 0x0940: op = &ps5_display_ops_0940[index]; break;
+  case 0x0960: op = &ps5_display_ops_0960[index]; break;
+#endif
   default:     op = &ps5_display_ops_1160[index]; break;
   }
+  if (!op->ktext_offset)
+    return 0;
   const uintptr_t target = args.ktext + op->ktext_offset;
 
   if (op->mode == 2)

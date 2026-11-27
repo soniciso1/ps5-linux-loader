@@ -50,10 +50,10 @@ typedef struct _offset_list {
   /* Wifi FW */
   uint64_t PS5_WIFI_FW_OFFSET;
   uint64_t PS5_WIFI_FW_SIZE;
-  /* PS5 Pro GPU FW */
+  /* PS5 Pro: VA of the kernel GPU firmware table. 0 on every other model. */
   uint64_t PS5_PRO_GPU_FW_OFFSET;
-  uint64_t HV_MP_STARTUP_CALL;
 
+  uint64_t HV_MP_STARTUP_CALL;
   uint64_t MP_STARTUP_INIT_VECTOR;
   uint64_t DATA_CAVE;
   uint64_t GAD_PIVOT_ADD_RSP28_RET;
@@ -75,6 +75,15 @@ typedef struct _offset_list {
   uint64_t NVS_SIGNATURE;
   uint64_t HV_EFI_MAP_ROOT;
 } offset_list;
+
+/* 9.x-only clean 32-bit store gadget: mov [rdi], eax; ret.
+ * Reuses a reserved slot so the table layout stays unchanged.
+ * Zero on every other firmware (callers fall back to the 64-bit store). */
+#define GAD_STORE_RDI_EAX_RET RESERVED_57
+
+/* 64-bit store gadget: mov [rdi], rax; ret, used when the 32-bit one is
+ * unavailable. Reuses the other reserved slot. */
+#define GAD_STORE_RDI_RAX_RET RESERVED_56
 
 _Static_assert(sizeof(offset_list) == 0x1E8,
                "offset_list must match the 13.60 61-qword table");
@@ -105,6 +114,14 @@ extern offset_list off_1100;
 extern offset_list off_1120;
 extern offset_list off_1140;
 extern offset_list off_1160;
+extern offset_list off_0800;
+extern offset_list off_0820;
+extern offset_list off_0840;
+extern offset_list off_0860;
+extern offset_list off_0900;
+extern offset_list off_0920;
+extern offset_list off_0940;
+extern offset_list off_0960;
 extern offset_list off_1000;
 extern offset_list off_1001;
 extern offset_list off_1020;

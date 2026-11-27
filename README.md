@@ -24,15 +24,16 @@ Features:
 - **5.00**, **5.02**, **5.10**, **5.50** with M.2 support
 - **6.00**, **6.02**, **6.50** with M.2 support
 - **7.00**, **7.01**, **7.20**, **7.40**, **7.60**, **7.61** with M.2 support
-- **11.00**, **11.20**, **11.40**, **11.60** with M.2 support
-- **12.00**, **12.02**, **12.20**, **12.40**, **12.60**, **12.70** with M.2 support
-- **13.00**, **13.20**, **13.40**, **13.42**, **13.60** with M.2 support
+- **8.00**, **8.20**, **8.40**, **8.60**, **9.00**, **9.20**, **9.40**, **9.60** with M.2 support
+- **11.60** (regular PS5 only, M.2 not tested yet; the kernel needs KASLR, so do not pass `nokaslr`, `mem=` or `memmap=`)
+- **13.00**, **13.20**, **13.60** with M.2 support
 
 **PS5 Pro:**
-- **11.00**, **11.20**, **11.40**, **11.60** with M.2 support
-- **12.00**, **12.02**, **12.20**, **12.40**, **12.60**, **12.70** with M.2 support
-- **13.00**, **13.20**, **13.40**, **13.42**, **13.60** with M.2 support
-- **13.00**, **13.20**, **13.60** with "viola" GPU uCode support
+- **13.60** with M.2 support
+
+On a Pro the loader also exposes the console's DDR5 to Linux. The e820 keeps only
+the hypervisor carveout reserved, so the Pro reports **17.44 GiB** instead of the
+15.47 GiB it would get with the GDDR6 window alone.
 
 Support for 1.xx and 2.xx firmwares may be added in the future, but we will not prioritize this effort.
 
@@ -54,11 +55,11 @@ To run *ps5-linux*, you need some required and optional hardwares:
 - **VERY IMPORTANT**: Enable Rest Mode features:
   - Go to `Settings` → `System` → `Power Saving` → `Features Available in Rest Mode` and set `Supply Power to USB Ports` to `Always`.
 - **VERY IMPORTANT**: Disable HDMI Device Link:
-  - Go to `Settings` → `System` → `HDMI` → `Enable HDMI Device Link`
+  - Go to `Settings` → `HDMI` → `Enable HDMI Device Link`
 - *Recommended*: Disable automatic updates:
-  - Go to `Settings` → `System` → `System Software` → `System Software Update and Settings`
+  - Go to `Settings` → `System Software` → `System Software Update and Settings`
 - *Recommended*: Disable automatic error reporting:
-  - Go to `Settings` → `System` → `System Software` → `Report System Software Errors Automatically`
+  - Go to `Settings` → `System Software` → `Report System Software Errors Automatically`
 
 If you reset your PS5 settings or reinstall the FW, you need to reapply these settings again.
 
@@ -138,9 +139,6 @@ The front top Type-A port is USB 2.0 which is slower and thus not recommended.
 1. Install Y2JB by following https://github.com/Gezine/Y2JB.
 2. Run kernel exploit: `python3 payload_sender.py $PS5IP 50000 payloads/lapse.js`
 
-#### Firmware 7.61-13.60
-1. Install WebKit Autoloader by following https://github.com/itsPLK/ps5-webkit-autoloader
-
 ### 5. Send the payload
 If you're on ARM64 Linux, first install the x86-64 cross-compilation tools before:
 
@@ -171,7 +169,7 @@ If the LED is white, but you still have a blackscreen then:
 - Try different monitors or capture cards, ideally with different resolutions. Currently, some monitors have issues.
 - Try setting `amdgpu.force_1080p=1` in `cmdline.txt` in the FAT32 partition of the USB drive.
 
-If none of this helps, please report the issue in our [Discord server](https://discord.gg/CRzZ9N9E6t) and provide your EDID information.
+If none of this helps, please report the issue in our [Discord server](https://discord.gg/PeMGVB7BAm) and provide your EDID information.
 
 
 ## First Boot
@@ -234,7 +232,7 @@ cd ps5-linux-tools
 sudo ./m2_init
 ```
 
-4. Reboot via `sudo reboot`. If your PS5 asks you to format your M.2 again, please report this issue to us in our [Discord server](https://discord.gg/CRzZ9N9E6t) and provide your M.2 model and storage size.
+4. Reboot via `sudo reboot`. If your PS5 asks you to format your M.2 again, please report this issue to us in our [Discord server](https://discord.gg/PeMGVB7BAm) and provide your M.2 model and storage size.
 5. Relaunch Linux on your PS5.
 6. Copy the `ps5-ubuntu2604.img` image that you built during installation or rebuild it on your PS5. Then, install it onto your M.2:
 
@@ -255,18 +253,6 @@ sudo ./m2_exec.sh
 Then follow the same instructions again as the previous section.
 
 In order to always boot Linux from your M.2, you can edit the label at `/boot/efi/cmdline.txt` from `root=LABEL=ubuntu2604` to `root=LABEL=ubuntu2604-m2`. You will still require a USB drive with the FAT32, but you can reformat the ext4 partition.
-
-## Bluetooth pairing sync
-
-The loader exports active PS5 OS classic Bluetooth pairings on each boot for
-BlueZ to import before starting Bluetooth. No marker or Linux setup is required
-for export. Install the [Linux importer](https://github.com/ps5-linux/ps5-linux-patches/tree/main/bluetooth)
-and point it at the directory containing the initrd selected by the loader.
-
-The handoff `ps5-bt-sync.json` contains pairing keys and is deleted by the importer.
-Without an importer, it remains on the boot partition.
-Keep devices paired in PS5 OS. The registry layout was tested on firmware 13.60
-with DualSense and DualSense Edge; unsupported LE records are skipped.
 
 ## Fan & boost control
 
@@ -326,6 +312,56 @@ Many configurations, tips and tricks from the [AMD BC250 Documentation](https://
 - hdmi 1440p and 2160p video output does not work on some monitors
 - VCN HEVC encode has corrupt chroma with P-frames, use I-frame only (`-g 1 -bf 0`) or H.264
 
+## Changes in this fork
+
+Additions over upstream that are not merged there yet.
+
+### 13.60 Pro
+
+- **DDR5 as usable RAM.** Upstream reserves the whole
+  `0x47f300000-0x8e0000000` window, which leaves a Pro reporting 15.47 GiB, the
+  same as a base console. Only the hypervisor carveout at
+  `0x8e0000000-0x8e2000000` needs to stay reserved; the two windows either side
+  are usable, taking the Pro to **17.44 GiB**.
+- **GPU firmware reaches amdgpu.** The loader dumps the eight `viola_*.bin`
+  blobs next to the initrd, and `append_dumps_to_initrd` adds them to the
+  in-memory initrd as a newc archive, so amdgpu picks up the Viola firmware on
+  the first start. Without it the console stays on the Cyan Skillfish fallback
+  at 36 CUs instead of 60.
+- **Viola HV base from the EFI map**, so the Pro's carveout is found at runtime
+  rather than assumed.
+
+### 9.60 Oberon (devkit and retail)
+
+8.x and 9.x had no support at all. This adds:
+
+- Offset tables for **8.00, 8.20, 8.40, 8.60, 9.00, 9.20, 9.40, 9.60**.
+- `PS5_FW_IS_11XX` widened so 8.x/9.x route through `hv_defeat_1160`.
+- The **8xx/9xx #PF stub**: the FACS sentinel is `&global - 8`, the mangled
+  pointer on resume is canonical user space so the fault is vector 14, and
+  vector 14 carries a CR2-gated stub that forwards to the original handler when
+  CR2 does not match. A bare gadget would catch ordinary page faults in the
+  pre-suspend window and power the console off right after arming.
+- `shellcode_kernel_89`, the wake blob for 8.x/9.x: display tables 0800-0960,
+  `0x8000` cave limit, dispatcher skips slots with `ktext_offset` 0.
+- Per-family code cave capacity: `0x8000` for 8/9, `0x5000` for 10/11.
+- Raw firmware gates for every 8.x/9.x build, checked before any write.
+
+Retail and devkit both work. `get_kit_type()` separates them and the e820
+branches on it: `KIT_RETAIL` gets `0x470000000-0x47f300000` as RAM (16 GB),
+`KIT_DEVKIT` gets `0x470000000-0x87f300000` (32 GB). HV placement is the regular
+`0x62800000` for both, so retail needs no special case.
+
+There is one 9.60 firmware: the retail PUP and the devkit dump are the same
+`x86_kernel.elf` and `hypervisor.elf` byte for byte, so one table covers both.
+Only `secure_kernel` differs and the loader does not read it.
+
+### Status
+
+- 9.60 devkit: boots to Linux with video.
+- 13.60 Pro: boots with the Viola firmware and 17.44 GiB.
+- 9.60 retail: offsets and RAM in place, not yet run on hardware.
+
 ## Upstreamed changes
 
 During this project, we have upstreamed some changes:
@@ -335,7 +371,7 @@ During this project, we have upstreamed some changes:
 
 ## Discord
 
-Join our [Discord server](https://discord.gg/CRzZ9N9E6t) to celebrate Linux on PS5, receive help, learn tips & tricks, join development, or report issues.
+Join our [Discord server](https://discord.gg/PeMGVB7BAm) to celebrate Linux on PS5, receive help, learn tips & tricks, join development, or report issues.
 
 ## Credits
 

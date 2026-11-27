@@ -5,12 +5,18 @@
 
 /* Firmwares that use the 11.x Sonic carrier and hypervisor-defeat path. */
 #define PS5_FW_IS_11XX(fw)                                                     \
-  ((fw) == 0x1000 || (fw) == 0x1001 || (fw) == 0x1020 || (fw) == 0x1040 ||     \
-   (fw) == 0x1060 || (fw) == 0x1100 || (fw) == 0x1120 || (fw) == 0x1140 ||     \
-   (fw) == 0x1160)
+  ((fw) == 0x0800 || (fw) == 0x0820 || (fw) == 0x0840 ||                       \
+   (fw) == 0x0860 || (fw) == 0x0900 || (fw) == 0x0920 ||                       \
+   (fw) == 0x0940 || (fw) == 0x0960 || (fw) == 0x1000 ||                       \
+   (fw) == 0x1001 || (fw) == 0x1020 || (fw) == 0x1040 ||                       \
+   (fw) == 0x1060 || (fw) == 0x1100 || (fw) == 0x1120 ||                       \
+   (fw) == 0x1140 || (fw) == 0x1160)
+
+/* Wigglez 12.xx khook engine. 12.20/12.40 share off_1240, 12.60/12.70 share
+ * off_1270, exactly as the hardware-tested Wigglez all-12.xx build does. */
 #define PS5_FW_IS_12XX(fw)                                                     \
-  ((fw) == 0x1200 || (fw) == 0x1202 || (fw) == 0x1220 || (fw) == 0x1240 ||   \
-   (fw) == 0x1260 || (fw) == 0x1270)
+  ((fw) == 0x1200 || (fw) == 0x1202 || (fw) == 0x1220 ||                       \
+   (fw) == 0x1240 || (fw) == 0x1260 || (fw) == 0x1270)
 
 // This is used to allocate resources for HV shellcode and Linux boot
 #define cave 0x100000000ULL
@@ -40,7 +46,8 @@
 #define VRAM_SIZE (512ULL * 1024 * 1024)
 #define CMD_LINE                                                               \
   "root=/dev/sda2 rw rootwait console=ttyTitania0 console=tty0 "               \
-  "video=DP-1:1920x1080@60 mitigations=off idle=halt pci=pcie_bus_perf"
+  "video=DP-1:1920x1080@60 mitigations=off idle=halt pci=pcie_bus_perf "       \
+  "loglevel=7"
 
 // HV layout: derive_h() returns the region base at runtime. On regular the
 // HV binary starts at the region base; on Pro it sits 8MB in.

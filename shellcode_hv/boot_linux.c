@@ -93,10 +93,19 @@ static void e820_memory_setup(struct boot_params *bp) {
   append_e820_table(bp, VRAM_BASE, 0x470000000, E820_TYPE_RESERVED); // VRAM
 
   if (info.kit_type == KIT_RETAIL_PRO) {
+    /*
+     * The Pro's DDR5 sits above the GDDR6 window. Upstream (PR #47) exposes it
+     * as RAM: 0x880000000-0x8e0000000 (1.5 GiB) and 0x8e2000000-0x900000000
+     * (0.5 GiB), with the HV carveout 0x8e0000000-0x8e2000000 reserved between
+     * them. Commit 07ea32d reserved all three on a guess and cost 2 GiB of
+     * usable RAM: MemTotal fell from 17.44 GiB to 15.47 GiB, so a Pro reported
+     * no more memory than a base PS5.
+     */
     append_e820_table(bp, 0x470000000, 0x47f300000, E820_TYPE_RAM);
-    append_e820_table(bp, 0x47f300000, 0x8e0000000, E820_TYPE_RESERVED);
+    append_e820_table(bp, 0x47f300000, 0x880000000, E820_TYPE_RESERVED);
+    append_e820_table(bp, 0x880000000, 0x8e0000000, E820_TYPE_RAM);      // DDR5
     append_e820_table(bp, 0x8e0000000, 0x8e2000000, E820_TYPE_RESERVED); // HV
-    append_e820_table(bp, 0x8e2000000, 0x900000000, E820_TYPE_RESERVED);
+    append_e820_table(bp, 0x8e2000000, 0x900000000, E820_TYPE_RAM);      // DDR5
   }
   // DevKits have 32GB
   else if (info.kit_type != KIT_DEVKIT) {
